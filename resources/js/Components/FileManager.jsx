@@ -20,6 +20,7 @@ const PdfMergeModal = lazy(() => import('./PdfMergeModal'));
 const PdfExtractModal = lazy(() => import('./PdfExtractModal'));
 const ExistingFilesModal = lazy(() => import('./ExistingFilesModal'));
 const CreateOfficeFileModal = lazy(() => import('./CreateOfficeFileModal'));
+const PartnerSharesModal = lazy(() => import('./PartnerSharesModal'));
 
 const ttlOptions = [
     { value: 1, label: '1 phút' }, { value: 5, label: '5 phút' }, { value: 10, label: '10 phút' },
@@ -45,6 +46,7 @@ export default function FileManager({ personal = false, files, posts, stats = {}
     const [creatingFolder, setCreatingFolder] = useState(false);
     const [existingFilesOpen, setExistingFilesOpen] = useState(false);
     const [newOfficeType, setNewOfficeType] = useState(null);
+    const [partnerShareFile, setPartnerShareFile] = useState(null);
     const [fileList, setFileList] = useState([]);
     const [uploading, setUploading] = useState(false);
     const [uploadProgress, setUploadProgress] = useState(null);
@@ -269,6 +271,7 @@ export default function FileManager({ personal = false, files, posts, stats = {}
                 const canEdit = Boolean(user) && (personal || owner || file.is_editor || file.all_users_can_edit || (file.user_id == null && !file.view_only));
                 const canDownload = personal || !file.view_only || canEdit;
                 const menu = [
+                    ...(owner && available ? [{ key: 'partner-share', icon: <TeamOutlined />, label: 'Chia sẻ cho đối tác', onClick: () => setPartnerShareFile(file) }] : []),
                     ...(canEdit && available && /\.pdf$/i.test(file.file_name) ? [{ key: 'merge-pdf', icon: <FilePdfOutlined />, label: 'Ghép PDF', onClick: () => setMergeFile(file) }] : []),
                     ...(canEdit && available && /\.pdf$/i.test(file.file_name) ? [{ key: 'extract-pdf', icon: <ScissorOutlined />, label: 'Tách PDF', onClick: () => { setExtractFile(file); setExtractOpen(true); } }] : []),
                     ...(owner && available ? [{ key: 'permissions', icon: <SettingOutlined />, label: 'Quyền truy cập', onClick: () => setPermissionsFile(file) }] : []),
@@ -444,7 +447,7 @@ export default function FileManager({ personal = false, files, posts, stats = {}
                 <div className="workspace-upload-quota"><StorageQuota quota={storageQuota} /></div>
             </Drawer>
             <Suspense fallback={<Modal open title="Đang tải chức năng…" footer={null} onCancel={() => {
-                setPermissionsFile(null); setMergeFile(null); setExtractOpen(false); setExistingFilesOpen(false); setNewOfficeType(null);
+                setPermissionsFile(null); setMergeFile(null); setExtractOpen(false); setExistingFilesOpen(false); setNewOfficeType(null); setPartnerShareFile(null);
             }}><p role="status">Vui lòng chờ trong giây lát.</p></Modal>}>
                 {permissionsFile && <FilePermissionsModal file={permissionsFile} scope={scope} onClose={() => setPermissionsFile(null)} />}
                 {mergeFile && <PdfMergeModal file={mergeFile} scope={scope} onClose={() => setMergeFile(null)} />}
@@ -456,6 +459,7 @@ export default function FileManager({ personal = false, files, posts, stats = {}
                     }} />}
                 {newOfficeType && <CreateOfficeFileModal key={newOfficeType} type={newOfficeType} scope={scope} folder={currentFolder} ttlOptions={ttlOptions}
                     onClose={() => setNewOfficeType(null)} onCreated={editUrl => window.location.assign(editUrl)} />}
+                {partnerShareFile && <PartnerSharesModal file={partnerShareFile} scope={scope} onClose={() => setPartnerShareFile(null)} onChanged={refresh} />}
             </Suspense>
             <Preview file={previewFile} personal={personal} onClose={() => setPreviewFile(null)} />
         </FileWorkspace>

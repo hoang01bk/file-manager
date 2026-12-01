@@ -29,6 +29,7 @@ class OnlyOfficeController extends Controller
         }
         $this->assertAvailable($file);
         $extension = strtolower(pathinfo($file->file_name, PATHINFO_EXTENSION));
+        abort_if($file->partner_protected && (!$request->user() || !$file->canEditOffice($request->user()->id)), 403);
         abort_unless(in_array($extension, ['doc', 'docx', 'odt', 'xls', 'xlsx', 'ods', 'csv', 'ppt', 'pptx', 'odp', 'pdf'], true), 415);
         $disk = Storage::disk($this->disk($file));
         abort_if($disk->size($file->file_path) > config('onlyoffice.max_file_size'), 413);
@@ -113,6 +114,7 @@ class OnlyOfficeController extends Controller
         }
         $this->assertAvailable($file);
         $editing = $request->boolean('edit');
+        abort_if($file->partner_protected && (!$request->user() || !$canEdit), 403);
         abort_if($editing && ! $canEdit, 403, 'File này không cho phép bạn chỉnh sửa.');
         $extension = strtolower(pathinfo($file->file_name, PATHINFO_EXTENSION));
         abort_unless(in_array($extension, ['docx', 'xlsx', 'pptx'], true), 415, 'Chỉ hỗ trợ DOCX, XLSX và PPTX.');
@@ -132,7 +134,14 @@ class OnlyOfficeController extends Controller
         if ($file->expired_at && $file->expired_at->lt($expires)) {
             $expires = $file->expired_at;
         }
-        $parameters = ['scope' => $scope, 'id' => $id, 'key' => $key];
+        $parameters = ['scope' => $scope, 'id' => $id, 'key' => $key, 'partner_version' => (int) $file->partner_write_version];
+        $collaboration = null;
+        if ($file->partner_protected) {
+            [$collaboration, $member] = app(\App\Services\OfficeCollaboration::class)->join($scope, $id, $editing, $expires, user: $request->user());
+            $key = $collaboration->id;
+            $parameters['key'] = $key;
+            $parameters['member'] = $member->id;
+        }
         $download = $canEdit || ! $file->view_only;
         $config = [
             'documentType' => match ($extension) { 'xlsx' => 'cell', 'pptx' => 'slide', default => 'word' },
@@ -154,7 +163,12 @@ class OnlyOfficeController extends Controller
                 'customization' => ['forcesave' => true, 'autosave' => true],
             ],
         ];
-        $config['token'] = $tokens->encode($config);
+        if ($collaboration) {
+            $config['editorConfig']['user']['id'] = 'member-'.$member->id;
+            $config['editorConfig']['callbackUrl'] = app(\App\Services\OfficeCollaboration::class)->callbackUrl($collaboration);
+            $config['editorConfig']['coEditing'] = ['mode' => 'fast', 'change' => false];
+        }
+        $config['token'] = $tokens->encode($config + ($collaboration ? ['exp' => $member->expires_at->timestamp] : []));
 
         return Inertia::render('OfficeEditor', [
             'fileName' => $file->file_name,
@@ -180,6 +194,10 @@ class OnlyOfficeController extends Controller
         $file = $this->file($scope, $id);
         $this->assertAvailable($file);
         abort_unless($file->office_key && hash_equals($file->office_key, (string) $request->query('key')), 403);
+        if ($file->partner_protected) {
+            $member = \App\Models\OfficeMember::where('office_session_id', $file->office_key)->find((string) $request->query('member'));
+            abort_unless($member && app(\App\Services\OfficeCollaboration::class)->valid($member), 403);
+        }
         if ($scope === 'personal') {
             $viewer = (string) $request->query('viewer');
             $allowed = $viewer === 'guest'
@@ -208,6 +226,7 @@ class OnlyOfficeController extends Controller
         $file = $this->file($scope, $id);
         $this->assertAvailable($file);
         $this->assertEditor($request, $file);
+        if ((int) $request->query('partner_version', 0) !== (int) $file->partner_write_version) return response()->json(['error' => 1]);
         if ($file->office_key !== $data['key']) {
             return response()->json(['error' => 0]); // A retried callback from an already finalized session.
         }
@@ -240,6 +259,7 @@ class OnlyOfficeController extends Controller
                 $file = $this->file($scope, $id, true);
                 $this->assertAvailable($file);
                 $this->assertEditor($request, $file);
+                if ((int) $request->query('partner_version', 0) !== (int) $file->partner_write_version) throw new RuntimeException('File đã được cập nhật từ phiên chia sẻ khác. Hãy mở lại tài liệu.');
                 if ($file->office_key !== $data['key']) {
                     return;
                 }

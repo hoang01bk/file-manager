@@ -9,12 +9,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 class UserUpload extends Model
 {
     use HasFileEditors;
+    use \App\Models\Concerns\HasPartnerShares;
 
     protected $hidden = ['office_key'];
 
     protected $fillable = ['user_id', 'file_name', 'file_path', 'file_size', 'expired_at', 'all_users_can_edit', 'folder_id'];
 
     protected $casts = [
+        'partner_protected' => 'boolean', 'partner_write_version' => 'integer',
         'expired_at' => 'datetime',
         'all_users_can_edit' => 'boolean',
     ];

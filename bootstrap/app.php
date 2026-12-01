@@ -16,7 +16,8 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         // Server-to-server callbacks use a signed URL and JWT instead of browser CSRF.
-        $middleware->validateCsrfTokens(except: ['office/*/*/callback']);
+        $middleware->prepend(\App\Http\Middleware\PartnerHost::class);
+        $middleware->validateCsrfTokens(except: ['office/*/*/callback', 'partner-office/*/*/callback', 'office-collaboration/*/callback']);
         // Ngrok terminates HTTPS before forwarding the request to nginx.
         // Trust its forwarded scheme so Laravel generates HTTPS asset URLs.
         // $middleware->trustProxies(at: '*');
@@ -30,6 +31,12 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->render(function (HttpExceptionInterface $exception, Request $request) {
+            if ($request->attributes->get('partner_portal') && !$request->expectsJson() && !$request->is('partner-office/*')) {
+                return Inertia::render('Partner/Unavailable', ['message' => match ($exception->getStatusCode()) {
+                    410 => 'Link chia sẻ hoặc file đã hết hạn hay bị thu hồi.', 403 => 'Bạn chưa có quyền truy cập tài liệu này. Vui lòng mở lại link và đăng nhập.',
+                    415 => 'Định dạng này chưa hỗ trợ xem trực tiếp.', default => 'Không tìm thấy tài liệu hoặc đường dẫn không được phép truy cập.',
+                }])->toResponse($request)->setStatusCode($exception->getStatusCode());
+            }
             // Expected editor access errors should render a user-facing page, even in debug mode.
             // Keep signed content/callback endpoints and JSON requests on their normal API responses.
             if (! $request->routeIs('office.show') || $request->expectsJson()) {

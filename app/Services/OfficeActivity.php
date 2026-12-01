@@ -15,6 +15,7 @@ class OfficeActivity
     {
         abort_unless(in_array($scope, ['shared', 'personal'], true), 404);
         $file = ($scope === 'shared' ? Upload::query() : UserUpload::query())->findOrFail($id);
+        abort_if($file->partner_protected && (!$request->user() || !$file->canEditOffice($request->user()->id)), 403);
         abort_if($scope === 'personal' && ! $file->canEditOffice($request->user()?->id), 403);
         abort_if($file->expired_at?->isPast(), 410);
         abort_unless(in_array(strtolower(pathinfo($file->file_name, PATHINFO_EXTENSION)), ['docx', 'xlsx', 'pptx'], true), 415);
@@ -39,6 +40,13 @@ class OfficeActivity
         $actor = $data['users'][0] ?? null;
         $actor = is_string($actor) || is_int($actor) ? (string) $actor : null;
         $name = $actor && ctype_digit($actor) ? User::find($actor)?->name : null;
+        if ($actor && str_starts_with($actor, 'member-')) {
+            $member = \App\Models\OfficeMember::whereHas('session', fn ($query) => $query->where('scope', $scope)->where('file_id', $id))->find(substr($actor, 7));
+            if ($member) {
+                $name = $member->actor_name;
+                $actor = $member->user_id ? (string) $member->user_id : $actor;
+            }
+        }
         $name ??= $actor && preg_match('/^guest-[a-f0-9]{64}$/D', $actor) ? 'Khách' : 'Không xác định';
 
         return FileActivity::create([

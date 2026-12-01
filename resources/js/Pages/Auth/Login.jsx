@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Head, router } from '@inertiajs/react';
 import axios from 'axios';
 import { Button, Input } from 'antd';
@@ -11,8 +11,14 @@ export default function Login({ status }) {
     const [checkedUser, setCheckedUser] = useState(null);
     const [checkError, setCheckError] = useState('');
     const [loggingIn, setLoggingIn] = useState(false);
+    const loginButtonRef = useRef(null);
+
+    useEffect(() => {
+        if (checkedUser) loginButtonRef.current?.focus();
+    }, [checkedUser]);
 
     const handleCheck = async () => {
+        if (checking || loggingIn) return;
         if (!employeeCode || !password) {
             setCheckError('Vui lòng nhập mã nhân viên và mật khẩu');
             return;
@@ -38,6 +44,7 @@ export default function Login({ status }) {
     };
 
     const handleLogin = () => {
+        if (loggingIn || checking || !checkedUser) return;
         setLoggingIn(true);
         router.post(
             route('login'),
@@ -147,6 +154,7 @@ export default function Login({ status }) {
                             {/* Login button */}
                             <div style={{ marginTop: 16, textAlign: 'center' }}>
                                 <Button
+                                    ref={loginButtonRef}
                                     tabIndex={4}
                                     loading={loggingIn}
                                     onClick={handleLogin}

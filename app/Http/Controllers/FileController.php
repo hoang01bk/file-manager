@@ -21,6 +21,7 @@ class FileController extends Controller
 {
     public function index(UploadQuota $quota, FileFolders $folders)
     {
+        if (request()->attributes->get('partner_portal')) return app(PartnerPortalController::class)->home();
         $query = request()->validate([
             'q' => ['nullable', 'string', 'max:200'],
             'per_page' => ['sometimes', 'integer', 'in:20,50,100'],
@@ -33,6 +34,7 @@ class FileController extends Controller
         return Inertia::render('FileDashboard', [
             'files' => fn () => $this->paginateDashboard(
                 Upload::withEditorAccess(auth()->id())
+                    ->visibleInternally(auth()->id())
                     ->where('folder_id', $parent?->id)
                     ->when($search !== '', fn (Builder $query) => $query->whereLike('file_name', '%'.$search.'%'))
                     ->orderByDesc('created_at')->orderByDesc('id'),
@@ -48,7 +50,7 @@ class FileController extends Controller
                 'posts_page',
             ),
             'stats' => fn () => [
-                'expiring_files' => Upload::where('folder_id', $parent?->id)->whereBetween('expired_at', [now(), now()->addDay()])->count(),
+                'expiring_files' => Upload::visibleInternally(auth()->id())->where('folder_id', $parent?->id)->whereBetween('expired_at', [now(), now()->addDay()])->count(),
             ],
             'storageQuota' => fn () => $quota->status(auth()->id()),
             'filters' => ['q' => $search, 'per_page' => $perPage],
@@ -135,6 +137,7 @@ class FileController extends Controller
     public function download($id)
     {
         $upload = Upload::findOrFail($id);
+        abort_if($upload->partner_protected && !$upload->canEditOffice(auth()->id()), 403);
 
         if ($upload->view_only && ! $upload->canEditOffice(auth()->id())) {
             abort(403, 'File này chỉ cho phép xem.');
@@ -152,6 +155,7 @@ class FileController extends Controller
     public function preview($id)
     {
         $upload = Upload::findOrFail($id);
+        abort_if($upload->partner_protected && !$upload->canEditOffice(auth()->id()), 403);
 
         $disk = Storage::disk($this->storageDisk($upload));
 

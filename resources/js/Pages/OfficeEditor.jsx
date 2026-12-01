@@ -1,16 +1,32 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Head } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import { Alert, Button, Space, Spin, Typography } from 'antd';
-import { ArrowLeftOutlined, EditOutlined, LoginOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, EditOutlined, LoginOutlined, LogoutOutlined } from '@ant-design/icons';
 import OfficeActivityPanel from '@/Components/OfficeActivityPanel';
 
-export default function OfficeEditor({ fileName, editorConfig, scriptUrl, backUrl, editing, editUrl, loginEditUrl, expiresAt, activityConfig }) {
+export default function OfficeEditor({ fileName, editorConfig, scriptUrl, backUrl, editing, editUrl, loginEditUrl, expiresAt, activityConfig, accessCheckUrl, partnerLogoutUrl }) {
     const editor = useRef(null);
     const [error, setError] = useState('');
     const [ready, setReady] = useState(false);
     const [expired, setExpired] = useState(false);
     const [dirty, setDirty] = useState(false);
     const [saveError, setSaveError] = useState(false);
+
+    useEffect(() => {
+        if (!accessCheckUrl) return;
+        const controller = new AbortController();
+        const check = async () => {
+            try {
+                const response = await fetch(accessCheckUrl, { headers: { Accept: 'application/json' }, signal: controller.signal });
+                if ([401, 403, 404, 410].includes(response.status)) {
+                    editor.current?.destroyEditor(); editor.current = null; setExpired(true);
+                }
+            } catch { /* Keep unsaved content available during temporary network failures. */ }
+        };
+        const timer = setInterval(check, 15000);
+        window.addEventListener('focus', check);
+        return () => { clearInterval(timer); controller.abort(); window.removeEventListener('focus', check); };
+    }, [accessCheckUrl]);
 
     useEffect(() => {
         const warn = (event) => {
@@ -74,7 +90,10 @@ export default function OfficeEditor({ fileName, editorConfig, scriptUrl, backUr
             <Head title={`${editing ? 'Chỉnh sửa' : 'Xem'} ${fileName}`} />
             <div style={{ background: '#fff', padding: '10px 16px', display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
                 <Space>
-                    <Button href={backUrl} icon={<ArrowLeftOutlined />}>Quay lại</Button>
+                    {partnerLogoutUrl ? <Button icon={<LogoutOutlined />} onClick={() => {
+                        if ((dirty || saveError) && !window.confirm('Tài liệu có thay đổi chưa được lưu. Bạn vẫn muốn đăng xuất?')) return;
+                        router.post(partnerLogoutUrl);
+                    }}>Đăng xuất</Button> : <Button href={backUrl} icon={<ArrowLeftOutlined />}>Quay lại</Button>}
                     <Typography.Text strong>{fileName}</Typography.Text>
                     <Typography.Text type="secondary">{editing ? 'Chỉnh sửa' : 'Chỉ xem'}</Typography.Text>
                     {editUrl && !expired && <Button type="primary" href={editUrl} icon={<EditOutlined />}>Chỉnh sửa</Button>}
@@ -86,7 +105,7 @@ export default function OfficeEditor({ fileName, editorConfig, scriptUrl, backUr
                 </Typography.Text>
             </div>
             {expired ? (
-                <Alert type="warning" showIcon title="Phiên làm việc hoặc file đã hết hạn. Mở lại từ danh sách nếu file còn hiệu lực." />
+                <Alert type="warning" showIcon title={accessCheckUrl ? 'Quyền truy cập đã hết hạn hoặc bị thu hồi. Hãy mở lại link chia sẻ.' : 'Phiên làm việc hoặc file đã hết hạn. Mở lại từ danh sách nếu file còn hiệu lực.'} />
             ) : (
                 <>
                     {error && <Alert type="error" showIcon title={error} />}
