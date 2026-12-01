@@ -93,6 +93,9 @@
 .workspace-folder-open .anticon { font-size: 22px; color: #5f6368; }
 .workspace-folder-open span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .workspace-folder-error { margin-top: 8px; color: #d93025; }
+.partner-share-row { display: grid; gap: 10px; padding: 16px 0; border-bottom: 1px solid #edf0f5; margin-bottom: 16px; }
+.partner-share-row small { color: #8b96a5; }
+.partner-share-row-actions { display: flex; flex-wrap: wrap; gap: 9px; }
 .workspace-existing-file-name { display: flex; align-items: flex-start; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
 .workspace-existing-file-name > .anticon { margin-top: 3px; color: #70757a; }
 .workspace-upload-drawer .ant-upload-list { max-height: 240px; overflow-y: auto; }

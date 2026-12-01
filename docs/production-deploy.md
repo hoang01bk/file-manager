@@ -9,6 +9,7 @@
 - `.env` truyền qua `env_file` lúc tạo container, không được copy vào image. App chạy APP_ENV=production, APP_DEBUG=false. Giữ nguyên APP_KEY hiện tại để session/dữ liệu mã hóa tiếp tục sử dụng được.
 - `storage/app` và `storage/logs` vẫn mount từ project trên host. File upload public/private được giữ ở đúng vị trí cũ, không cần di chuyển. File session cũng giữ nguyên `storage/framework/sessions`. DB và ONLYOFFICE dùng các volume hiện có với cùng Compose project name.
 - View/cache tạm của app nằm trong volume Docker `app_framework`. Mỗi service có config/route cache trong filesystem riêng của container. Entry point tạo cache lúc khởi động, sau khi có đủ biến môi trường; app tạo thêm Blade view cache.
+- App đợi PostgreSQL healthy, sau đó tự chạy `php artisan migrate --force --no-interaction` trước khi khởi động PHP-FPM. Chỉ migration chưa chạy mới được áp dụng. Reverb/worker/scheduler đợi app healthy và không tự chạy migration.
 - OPcache không kiểm tra timestamp code trong chế độ deploy. Rebuild/recreate container mới áp dụng thay đổi code. Sửa file PHP trên host sẽ không thay đổi ứng dụng đang chạy.
 - Build bỏ qua vendor/node_modules/cache/upload/log và secret trên host. Composer cài từ lockfile, dùng authoritative class map; npm dùng `npm ci`.
 
@@ -19,14 +20,18 @@ Chạy trong thư mục project chứa `.env` hiện tại. Dùng cùng project 
 ```powershell
 git pull
 docker compose -f docker-compose.prod.yml build app webserver
-
-# Chạy bằng image mới; không mount source. Chỉ cần khi bản cập nhật có migration.
-docker compose -f docker-compose.prod.yml run --rm --no-deps app php artisan migrate --force
-
 docker compose -f docker-compose.prod.yml up -d --no-build
 ```
 
 Không cần `down`, xóa volume, copy asset hay chạy Composer lại. Giữ nguyên các thư mục storage và volume dữ liệu. Image app và web phải được build/cập nhật cùng nhau.
+
+Entrypoint được đóng gói trong image nên cần build lại để áp dụng thay đổi này. Các lần khởi động sau của app tự kiểm tra migration; không cần chạy migrate thủ công. Có thể kiểm tra kết quả bằng:
+
+```powershell
+docker compose -f docker-compose.prod.yml logs --tail=100 app
+```
+
+`LARAVEL_MIGRATE=1` được đặt riêng cho service app. Migration chỉ tự chạy khi lệnh khởi động là `php-fpm`; các lệnh artisan chạy bằng `docker compose run` vẫn thực hiện đúng lệnh được chỉ định. Nếu migration lỗi, entrypoint dừng và app chưa mở cổng PHP-FPM; xem log app để xử lý. Healthcheck app dành 120 giây đầu cho quá trình khởi động.
 
 Nếu cần queue worker và scheduler:
 
@@ -54,7 +59,7 @@ docker compose -f docker-compose.prod.yml exec -T webserver nginx -t
 curl.exe -s -o NUL -w "HTTP=%{http_code} TTFB=%{time_starttransfer}\n" http://localhost:8111/
 ```
 
-Config/Routes/Views phải hiện CACHED, Debug OFF. Kiểm tra đăng nhập, upload/download, ONLYOFFICE Save và thông báo. Nếu app không healthy, xem `logs --tail=50 app` trước; entry point dừng khi không tạo được cache để không chạy với cấu hình thiếu.
+Config/Routes/Views phải hiện CACHED, Debug OFF. Kiểm tra đăng nhập, upload/download, ONLYOFFICE Save và thông báo. Nếu app không healthy, xem `logs --tail=100 app` trước; entrypoint dừng khi migration hoặc bước tạo cache lỗi.
 
 ## Quay lại development
 

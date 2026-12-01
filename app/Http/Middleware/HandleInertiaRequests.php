@@ -33,10 +33,10 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'auth' => [
-                'user'         => $request->user(),
-                'display_name' => session('display_name'),
+                'user'         => $request->attributes->get('partner_portal') ? null : $request->user(),
+                'display_name' => $request->attributes->get('partner_portal') ? null : session('display_name'),
             ],
-            'workNotificationCount' => fn () => $request->user() ? WorkNotification::visibleTo($request->user()->id)->whereNull('read_at')->count() : 0,
+            'workNotificationCount' => fn () => !$request->attributes->get('partner_portal') && $request->user() ? WorkNotification::visibleTo($request->user()->id)->whereNull('read_at')->count() : 0,
         ];
     }
 }

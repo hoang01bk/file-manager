@@ -84,6 +84,19 @@ services:
   #   networks:
   #     - app-network
 
+  # Enforces editor expiry even if the browser is closed or stops polling.
+  office-access:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    working_dir: /var/www
+    command: php artisan office:expire-access --watch
+    volumes:
+      - .:/var/www
+    networks:
+      - app-network
+
   onlyoffice:
     image: onlyoffice/documentserver:9.3
     container_name: file-manager-onlyoffice

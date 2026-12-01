@@ -15,6 +15,33 @@ use App\Http\Controllers\PdfExtractController;
 use App\Http\Controllers\OfficeActivityController;
 use App\Http\Controllers\FileFolderController;
 use App\Http\Controllers\CreateOfficeFileController;
+use App\Http\Controllers\PartnerShareController;
+use App\Http\Controllers\PartnerPortalController;
+use App\Http\Controllers\PartnerOfficeController;
+use App\Http\Controllers\StorageFileController;
+
+Route::get('/storage/{path}', StorageFileController::class)->where('path', '.*');
+Route::post('/office-collaboration/{session}/callback', [\App\Http\Controllers\OfficeCollaborationController::class, 'callback'])
+    ->whereUuid('session')->middleware('signed:relative')->name('office.collaboration.callback');
+Route::middleware('auth')->prefix('partner-shares/{scope}/{id}')->whereIn('scope', ['shared', 'personal'])->whereNumber('id')->group(function () {
+    Route::get('/', [PartnerShareController::class, 'index']);
+    Route::post('/', [PartnerShareController::class, 'store']);
+    Route::patch('/{shareId}', [PartnerShareController::class, 'update'])->whereUuid('shareId');
+    Route::post('/{shareId}/revoke', [PartnerShareController::class, 'revoke'])->whereUuid('shareId');
+});
+Route::prefix('/s/{share}')->whereUuid('share')->name('partner.')->group(function () {
+    Route::get('/', [PartnerPortalController::class, 'show'])->name('show');
+    Route::post('/login', [PartnerPortalController::class, 'login']);
+    Route::post('/logout', [PartnerPortalController::class, 'logout']);
+    Route::get('/status', [PartnerPortalController::class, 'status']);
+    Route::get('/preview', [PartnerPortalController::class, 'preview']);
+    Route::get('/download', [PartnerPortalController::class, 'download']);
+    Route::get('/editor', [PartnerOfficeController::class, 'show']);
+});
+Route::prefix('/partner-office/{share}/{grant}')->whereUuid('share')->whereUuid('grant')->middleware('signed:relative')->name('partner.office.')->group(function () {
+    Route::get('/source', [PartnerOfficeController::class, 'content'])->name('content');
+    Route::post('/callback', [PartnerOfficeController::class, 'callback'])->name('callback');
+});
 use App\Http\Controllers\WorkController;
 use App\Http\Controllers\WorkNotificationController;
 
