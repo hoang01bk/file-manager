@@ -19,7 +19,9 @@ class PartnerShareController extends Controller
     {
         $file = $this->owned($request, $scope, $id);
 
-        return response()->json(['shares' => $file->partnerShares()->latest()->get()->map(fn ($share) => $this->present($share))]);
+        return response()->json([
+            'shares' => $file->partnerShares()->latest()->get()->map(fn ($share) => $this->present($share)),
+        ]);
     }
 
     public function store(Request $request, string $scope, int $id)
@@ -78,6 +80,7 @@ class PartnerShareController extends Controller
 
     private function owned(Request $request, string $scope, int $id, bool $lock = false)
     {
+        abort_unless($request->user()->canCreatePartnerShares(), 403, 'Bạn không có quyền quản lý link chia sẻ đối tác.');
         $model = $scope === 'personal' ? UserUpload::class : Upload::class;
         $file = ($lock ? $model::lockForUpdate() : $model::query())->findOrFail($id);
         abort_unless($file->user_id !== null && (int) $file->user_id === $request->user()->id, 403);

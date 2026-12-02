@@ -45,6 +45,9 @@ class PartnerShareTest extends TestCase
         Storage::fake('local');
         Http::preventStrayRequests();
         $this->owner = User::factory()->create(['employee_code' => uniqid('PARTNER-')]);
+        \Illuminate\Support\Facades\DB::table('user_permissions')->insert([
+            'user_id' => $this->owner->id, 'permission_key' => User::PARTNER_SHARE_PERMISSION,
+        ]);
         $this->file = Upload::create(['user_id' => $this->owner->id, 'file_name' => 'report.docx', 'file_path' => 'uploads/report.docx', 'file_size' => 8, 'expired_at' => now()->addHours(3)]);
         Storage::disk('public')->put($this->file->file_path, 'original');
     }

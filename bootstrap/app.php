@@ -17,12 +17,15 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Server-to-server callbacks use a signed URL and JWT instead of browser CSRF.
         $middleware->prepend(\App\Http\Middleware\PartnerHost::class);
+        $middleware->prependToPriorityList(\Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class, \App\Http\Middleware\CheckEmployeeSession::class);
         $middleware->validateCsrfTokens(except: ['office/*/*/callback', 'partner-office/*/*/callback', 'office-collaboration/*/callback']);
         // Ngrok terminates HTTPS before forwarding the request to nginx.
         // Trust its forwarded scheme so Laravel generates HTTPS asset URLs.
         // $middleware->trustProxies(at: '*');
 
         $middleware->web(append: [
+            \App\Http\Middleware\CheckEmployeeSession::class,
+            \App\Http\Middleware\IsolateFileResponses::class,
             \App\Http\Middleware\HandleInertiaRequests::class,
             \Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets::class,
         ]);
@@ -30,6 +33,13 @@ return Application::configure(basePath: dirname(__DIR__))
         //
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->render(function (\Illuminate\Auth\AuthenticationException $exception, Request $request) {
+            if (in_array('admin', $exception->guards(), true)) {
+                return $request->expectsJson() || $request->is('admin/api/*')
+                    ? response()->json(['message' => 'Vui lòng đăng nhập quản trị.'], 401)
+                    : redirect('/admin/login');
+            }
+        });
         $exceptions->render(function (HttpExceptionInterface $exception, Request $request) {
             if ($request->attributes->get('partner_portal') && !$request->expectsJson() && !$request->is('partner-office/*')) {
                 return Inertia::render('Partner/Unavailable', ['message' => match ($exception->getStatusCode()) {

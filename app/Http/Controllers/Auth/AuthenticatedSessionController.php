@@ -36,7 +36,7 @@ class AuthenticatedSessionController extends Controller
 
         $user = User::where('employee_code', $request->employee_code)->first();
 
-        if (! $user || $user->password !== $request->password) {
+        if (! $user || ! $user->matchesPassword($request->password)) {
             return response()->json(['message' => 'Sai mã nhân viên hoặc mật khẩu'], 422);
         }
 
@@ -69,9 +69,8 @@ class AuthenticatedSessionController extends Controller
     {
         Auth::guard('web')->logout();
 
-        $request->session()->invalidate();
-
-        $request->session()->regenerateToken();
+        $request->session()->forget(['web_auth_version', 'display_name', 'url.intended', 'auth.password_confirmed_at']);
+        $request->session()->regenerate(true);
 
         return redirect('/');
     }

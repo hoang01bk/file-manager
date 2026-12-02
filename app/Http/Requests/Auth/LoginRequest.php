@@ -45,7 +45,7 @@ class LoginRequest extends FormRequest
 
         $user = User::where('employee_code', $this->employee_code)->first();
 
-        if (! $user || $user->password !== $this->password) {
+        if (! $user || ! $user->matchesPassword($this->password)) {
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([
@@ -54,6 +54,7 @@ class LoginRequest extends FormRequest
         }
 
         Auth::login($user, $this->boolean('remember'));
+        $this->session()->put('web_auth_version', (int) $user->auth_version);
 
         RateLimiter::clear($this->throttleKey());
     }
