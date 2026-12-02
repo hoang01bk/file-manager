@@ -238,7 +238,7 @@ export default function FileManager({ personal = false, files, posts, stats = {}
 
     const refresh = () => {
         setRefreshing(true);
-        router.reload({ only: ['files', 'folders', 'posts', 'userPosts', 'stats', 'storageQuota'], onFinish: () => setRefreshing(false) });
+        router.reload({ only: ['auth', 'files', 'folders', 'posts', 'userPosts', 'stats', 'storageQuota'], onFinish: () => setRefreshing(false) });
     };
 
     const removeFile = file => {
@@ -271,7 +271,10 @@ export default function FileManager({ personal = false, files, posts, stats = {}
                 const canEdit = Boolean(user) && (personal || owner || file.is_editor || file.all_users_can_edit || (file.user_id == null && !file.view_only));
                 const canDownload = personal || !file.view_only || canEdit;
                 const menu = [
-                    ...(owner && available ? [{ key: 'partner-share', icon: <TeamOutlined />, label: 'Chia sẻ cho đối tác', onClick: () => setPartnerShareFile(file) }] : []),
+                    ...(owner && auth.canSharePartners && (available || file.partner_protected) ? [{
+                        key: 'partner-share', icon: <TeamOutlined />, label: 'Chia sẻ cho đối tác',
+                        onClick: () => setPartnerShareFile(file),
+                    }] : []),
                     ...(canEdit && available && /\.pdf$/i.test(file.file_name) ? [{ key: 'merge-pdf', icon: <FilePdfOutlined />, label: 'Ghép PDF', onClick: () => setMergeFile(file) }] : []),
                     ...(canEdit && available && /\.pdf$/i.test(file.file_name) ? [{ key: 'extract-pdf', icon: <ScissorOutlined />, label: 'Tách PDF', onClick: () => { setExtractFile(file); setExtractOpen(true); } }] : []),
                     ...(owner && available ? [{ key: 'permissions', icon: <SettingOutlined />, label: 'Quyền truy cập', onClick: () => setPermissionsFile(file) }] : []),

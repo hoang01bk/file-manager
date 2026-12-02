@@ -132,6 +132,7 @@ Route::middleware('auth')->group(function () {
 });
 
 require __DIR__ . '/auth.php';
+require __DIR__.'/admin.php';
 
 Route::get('/file-editors', [FileEditorController::class, 'index'])
     ->middleware(['auth', 'throttle:60,1'])->name('file-editors.index');

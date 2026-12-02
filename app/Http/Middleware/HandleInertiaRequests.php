@@ -30,13 +30,18 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        if ($request->is('admin', 'admin/*') || $request->attributes->get('partner_portal')) {
+            return [...parent::share($request), 'auth' => ['user' => null, 'display_name' => null], 'workNotificationCount' => 0];
+        }
+
         return [
             ...parent::share($request),
             'auth' => [
-                'user'         => $request->attributes->get('partner_portal') ? null : $request->user(),
-                'display_name' => $request->attributes->get('partner_portal') ? null : session('display_name'),
+                'user'         => $request->user('web'),
+                'display_name' => session('display_name'),
+                'canSharePartners' => fn () => $request->user('web')?->canCreatePartnerShares() ?? false,
             ],
-            'workNotificationCount' => fn () => !$request->attributes->get('partner_portal') && $request->user() ? WorkNotification::visibleTo($request->user()->id)->whereNull('read_at')->count() : 0,
+            'workNotificationCount' => fn () => $request->user('web') ? WorkNotification::visibleTo($request->user('web')->id)->whereNull('read_at')->count() : 0,
         ];
     }
 }
